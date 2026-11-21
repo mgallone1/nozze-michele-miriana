@@ -275,14 +275,19 @@
       document.getElementById('expense-item').value = exp.item || '';
       document.getElementById('expense-category').value = exp.categoryId || (data.categories[0]?.id || '');
       
-      const isCatering = (exp.id === 'exp_2' || (exp.categoryId === 'location_catering' && (exp.item || '').toLowerCase().includes('catering')));
+      const isCatering = (exp.id === 'exp_2' || (exp.categoryId === 'location_catering' && ((exp.item || '').toLowerCase().includes('catering') || (exp.item || '').toLowerCase().includes('banchetto'))));
       const netInput = document.getElementById('expense-net-amount');
       const bInput = document.getElementById('expense-budget');
       const chkVat = document.getElementById('expense-has-vat');
       const pnlVat = document.getElementById('expense-vat-panel');
 
-      // Se è catering, l'imponibile è il prezzo a persona (default 150), altrimenti il costo imponibile registrato
-      let baseNet = isCatering ? (exp.unitPriceNet || 150) : (exp.netAmount !== null ? exp.netAmount : exp.budget);
+      // Se è catering, l'imponibile è il prezzo unitario a persona (default 150). Per le altre spese è l'importo imponibile registrato o il budget
+      let baseNet;
+      if (isCatering) {
+        baseNet = (exp.unitPriceNet && Number(exp.unitPriceNet) > 0 && Number(exp.unitPriceNet) < 1000) ? Number(exp.unitPriceNet) : 150;
+      } else {
+        baseNet = (exp.netAmount !== null && exp.netAmount !== undefined) ? Number(exp.netAmount) : (Number(exp.budget) || 0);
+      }
       if (netInput) netInput.value = baseNet;
       if (bInput) bInput.value = exp.budget ?? 0;
 
@@ -406,7 +411,7 @@
     const checkedRadio = document.querySelector('input[name="vat-rate"]:checked');
     if (checkedRadio) vatRate = parseFloat(checkedRadio.value) || 10;
 
-    const isCatering = (uiState.editingExpenseId === 'exp_2') || categoryId === 'location_catering' || item.toLowerCase().includes('catering');
+    const isCatering = (uiState.editingExpenseId === 'exp_2') || (categoryId === 'location_catering' && item.toLowerCase().includes('catering'));
 
     const payload = {
       id: uiState.editingExpenseId,
@@ -485,7 +490,7 @@
 
     const cat = catSelect ? catSelect.value : '';
     const itemName = (itemInput ? itemInput.value : '').toLowerCase();
-    const isCatering = (uiState.editingExpenseId === 'exp_2') || cat === 'location_catering' || itemName.includes('catering');
+    const isCatering = (uiState.editingExpenseId === 'exp_2') || (cat === 'location_catering' && (itemName.includes('catering') || itemName.includes('banchetto')));
 
     if (lblAmount) {
       lblAmount.textContent = isCatering ? 'Prezzo a Persona Netto (IVA Esclusa) (€)' : 'Prezzo Netto (IVA Esclusa) (€)';

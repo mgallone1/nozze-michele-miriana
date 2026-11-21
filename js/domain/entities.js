@@ -242,10 +242,12 @@ window.WeddingApp.Domain = (function () {
 
       // Aggiorna dinamicamente la voce Catering:
       // Calcolo trasparente sul prezzo a persona:
-      // Default: 150€ imponibile + 10% IVA = 165€ (oppure unitPriceNet se personalizzato)
-      const cateringExp = safeExpenses.find(e => e.id === 'exp_2' || (e.categoryId === 'location_catering' && e.item.toLowerCase().includes('catering')));
+      // Default: 150€ imponibile + 10% IVA = 165€ (oppure unitPriceNet se personalizzato, bloccato a valori ragionevoli)
+      const cateringExp = safeExpenses.find(e => e.id === 'exp_2' || (e.categoryId === 'location_catering' && (e.item.toLowerCase().includes('catering') || e.item.toLowerCase().includes('banchetto'))));
       if (cateringExp) {
-        const basePrice = cateringExp.unitPriceNet || cateringExp.netAmount || 150;
+        let basePrice = (cateringExp.unitPriceNet && Number(cateringExp.unitPriceNet) > 0 && Number(cateringExp.unitPriceNet) < 1000)
+          ? Number(cateringExp.unitPriceNet)
+          : (cateringExp.netAmount && Number(cateringExp.netAmount) > 0 && Number(cateringExp.netAmount) < 1000 ? Number(cateringExp.netAmount) : 150);
         const rate = (cateringExp.hasVat !== false) ? (cateringExp.vatRate || 10) : 0;
         const adultPrice = Math.round(basePrice * (1 + rate / 100) * 100) / 100;
         const halfPrice = Math.round((adultPrice / 2) * 100) / 100;
