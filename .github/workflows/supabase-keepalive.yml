@@ -2,18 +2,37 @@ name: Supabase Keep-Alive
 
 on:
   schedule:
-    # Esegue il ping ogni 3 giorni alle 08:00 UTC (così non supera mai i 7 giorni di inattività)
-    - cron: '0 8 */3 * *'
+    # Esegue il ping ogni giorno alle 08:00 UTC (lettura + scrittura leggera per evitare la pausa dopo 7 giorni)
+    - cron: '0 8 * * *'
   workflow_dispatch: # Permette di avviarlo manualmente dalla scheda Actions di GitHub
 
 jobs:
   ping-supabase:
     runs-on: ubuntu-latest
     steps:
-      - name: Ping Supabase Database Vault
+      - name: Ping Supabase Database Vault (Read + Write Heartbeat)
+        env:
+          SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
         run: |
+          if [ -z "$SUPABASE_ANON_KEY" ]; then
+            echo "ERRORE: secret SUPABASE_ANON_KEY mancante su GitHub."
+            exit 1
+          fi
+
+          # 1. Verifica lettura sul vault principale
           curl --fail -s -X GET \
-            "https://rpccqbydibkmkpmrlxgv.supabase.co/rest/v1/wedding_vault?id=eq.matrimonio_mm_vault_master&select=id" \
-            -H "apikey: ${{ secrets.SUPABASE_ANON_KEY }}" \
-            -H "Authorization: Bearer ${{ secrets.SUPABASE_ANON_KEY }}" \
-            -o /dev/null -w "HTTP Status: %{http_code}\n"
+            "https://rpccqbydibkmkpmrlxgv.supabase.co/rest/v1/wedding_vault?id=eq.matrimonio_mm_vault_master&select=id,updated_at" \
+            -H "apikey: $SUPABASE_ANON_KEY" \
+            -H "Authorization: Bearer $SUPABASE_ANON_KEY" \
+            -o /dev/null -w "GET Vault HTTP: %{http_code}\n"
+
+          # 2. Scrittura leggera su riga dedicata keepalive_ping (genera attività reale DB senza toccare i dati del matrimonio)
+          NOW_UTC=$(date -u +"%Y-%m-%dT%H:%M:%SZ")
+          curl --fail -s -X POST \
+            "https://rpccqbydibkmkpmrlxgv.supabase.co/rest/v1/wedding_vault" \
+            -H "apikey: $SUPABASE_ANON_KEY" \
+            -H "Authorization: Bearer $SUPABASE_ANON_KEY" \
+            -H "Content-Type: application/json" \
+            -H "Prefer: resolution=merge-duplicates,return=minimal" \
+            -d "{\"id\":\"keepalive_ping\",\"data\":{\"type\":\"keepalive\",\"last_ping\":\"${NOW_UTC}\"},\"updated_at\":\"${NOW_UTC}\"}" \
+            -o /dev/null -w "POST Heartbeat HTTP: %{http_code}\n"
